@@ -65,9 +65,9 @@ Workspace root ถูก resolve อัตโนมัติโดย `_workspac
 > 
 > **วิธีที่ถูกต้อง — สร้างเองใน workspace ที่ต้องการ:**
 > ```bash
-> mkdir -p /workspace/investment/portfolio/nathan
-> echo "nathan" > /workspace/investment/.active_portfolio
-> touch /workspace/investment/portfolio/nathan/{positions.json,transactions.jsonl,config.json,watchlist.json}
+mkdir -p /workspace/investment/portfolio/example
+echo "example" > /workspace/investment/.active_portfolio
+touch /workspace/investment/portfolio/example/{positions.json,transactions.jsonl,config.json,watchlist.json}
 > ```
 > หรือใช้ `--active` flag ซึ่งจะสร้าง `.active_portfolio` ให้อัตโนมัติ แต่ **เฉพาะเมื่อ auto-discovery มองเห็น workspace ก่อนแล้ว** (มี `.active_portfolio`, `.project.md`, หรือ `portfolio/` ที่มี subdirs)
 
@@ -150,7 +150,7 @@ python3 <scripts_dir>/render_dashboard_entry.py <portfolio>
 
 ```bash
 # ไม่ต้องใส่ price — scraper ดึงให้เอง
-python3 <scripts_dir>/portfolio_manager_entry.py buy nathan '
+python3 <scripts_dir>/portfolio_manager_entry.py buy example '
   {"symbol":"K-ATECH","class":"FUND","quantity":100,"currency":"THB",
    "broker":"kasikorn","dataSource":"kasikorn_scraper.scraper"}'
 ```

@@ -1,7 +1,7 @@
 # Testing Notes — investment-portfolio
 
 Session-tested: 2026-06-08
-Portfolio: `nathan` @ `/workspace/investment/`
+Portfolio: `example` @ `/workspace/investment/`
 
 ## Test Scenario
 
@@ -60,13 +60,13 @@ Simulated real-world Thai investor portfolio with multi-asset, multi-currency po
 ## Quick Verification Commands
 
 ```bash
-# Re-run the full pipeline on nathan portfolio
+# Re-run the full pipeline on example portfolio
 cd /workspace/investment
-python3 ~/.hermes/skills/investment-portfolio/scripts/update_portfolio_entry.py nathan
+python3 ~/.hermes/skills/investment-portfolio/scripts/update_portfolio_entry.py example
 
 # Check positions after update
-python3 ~/.hermes/skills/investment-portfolio/scripts/show_portfolio_entry.py nathan
+python3 ~/.hermes/skills/investment-portfolio/scripts/show_portfolio_entry.py example
 
 # Deep analysis
-python3 ~/.hermes/skills/investment-portfolio/scripts/analyze_portfolio_entry.py nathan
+python3 ~/.hermes/skills/investment-portfolio/scripts/analyze_portfolio_entry.py example
 ```
