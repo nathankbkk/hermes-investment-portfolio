@@ -111,9 +111,9 @@ def compute_summary(positions: list, transactions: list = None) -> dict:
                     realized_pl_thb += tx["realizedPL"]
 
     combined_pl_thb = unrealized_pl_thb + realized_pl_thb
-    combined_pl_pct = (combined_pl_thb / total_cost_thb * 100) if total_cost_thb else 0
-    unrealized_pl_pct = (unrealized_pl_thb / total_cost_thb * 100) if total_cost_thb else 0
-    realized_pl_pct = (realized_pl_thb / total_cost_thb * 100) if total_cost_thb else 0
+    combined_pl_pct = (combined_pl_thb / total_cost_thb) if total_cost_thb else 0
+    unrealized_pl_pct = (unrealized_pl_thb / total_cost_thb) if total_cost_thb else 0
+    realized_pl_pct = (realized_pl_thb / total_cost_thb) if total_cost_thb else 0
 
     # Compute cash value (sum of all CASH class positions)
     cash_value_thb = sum(
