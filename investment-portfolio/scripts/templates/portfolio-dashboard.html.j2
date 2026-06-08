@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ portfolio_name }} — Investment Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-primary: #F0EEE9;
+      --bg-secondary: #FAFAF8;
+      --bg-elevated: #FFFFFF;
+      --surface-hover: #F7F6F3;
+      --text-primary: #1A1A1A;
+      --text-secondary: #4A4A4A;
+      --text-tertiary: #7A7A7A;
+      --text-inverse: #FFFFFF;
+      --accent: #2D5A4A;
+      --accent-light: #4A7C6F;
+      --accent-dark: #1B4332;
+      --success: #2D5A4A;
+      --success-light: #E8F5E9;
+      --warning: #C4956A;
+      --warning-light: #FFF3E0;
+      --error: #B85C5C;
+      --error-light: #FFEBEE;
+      --border-default: #E0DED9;
+      --border-hover: #C8C5BE;
+      --clay: #A87E5E;
+      --clay-light: #F0E6DD;
+      --shadow-sm: 0 1px 2px 0 rgba(26, 26, 26, 0.05);
+      --shadow-md: 0 4px 6px -1px rgba(26, 26, 26, 0.07), 0 2px 4px -2px rgba(26, 26, 26, 0.05);
+      --shadow-lg: 0 10px 15px -3px rgba(26, 26, 26, 0.08), 0 4px 6px -4px rgba(26, 26, 26, 0.05);
+      --radius-sm: 0.5rem;
+      --radius-md: 0.75rem;
+      --radius-lg: 1rem;
+      --radius-xl: 1.5rem;
+      --font-primary: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: var(--font-primary);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 2rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border-default);
+    }
+    .header-left h1 {
+      font-size: 1.875rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+    }
+    .header-left .subtitle {
+      font-size: 0.875rem;
+      color: var(--text-tertiary);
+      margin-top: 0.25rem;
+    }
+    .header-right {
+      text-align: right;
+    }
+    .header-right .timestamp {
+      font-size: 0.75rem;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+    }
+    .header-right .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 0.25rem 0.75rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      margin-top: 0.5rem;
+      background: var(--success-light);
+      color: var(--success);
+    }
+    .badge-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* Summary Cards */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .summary-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      box-shadow: var(--shadow-sm);
+      transition: box-shadow 0.25s ease, transform 0.25s ease;
+    }
+    .summary-card:hover {
+      box-shadow: var(--shadow-md);
+      transform: translateY(-2px);
+    }
+    .summary-card .label {
+      font-size: 0.75rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-tertiary);
+      margin-bottom: 0.5rem;
+    }
+    .summary-card .value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+    .summary-card .change {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      margin-top: 0.5rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+      padding: 0.25rem 0.5rem;
+      border-radius: var(--radius-sm);
+    }
+    .change.positive {
+      background: var(--success-light);
+      color: var(--success);
+    }
+    .change.negative {
+      background: var(--error-light);
+      color: var(--error);
+    }
+    .change.neutral {
+      background: #F0EEE9;
+      color: var(--text-secondary);
+    }
+    .summary-card.accent {
+      background: var(--accent);
+      color: var(--text-inverse);
+      border-color: var(--accent-dark);
+    }
+    .summary-card.accent .label,
+    .summary-card.accent .value {
+      color: var(--text-inverse);
+    }
+    .summary-card.accent .change.positive {
+      background: rgba(255,255,255,0.15);
+      color: #B8D4C8;
+    }
+    .summary-card.accent .change.negative {
+      background: rgba(255,255,255,0.15);
+      color: #E8C5C5;
+    }
+
+    /* Charts Row */
+    .charts-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .chart-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .chart-card h3 {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .chart-container {
+      position: relative;
+      height: 260px;
+    }
+
+    /* Allocation Bar */
+    .allocation-bar {
+      display: flex;
+      height: 8px;
+      border-radius: 9999px;
+      overflow: hidden;
+      margin-bottom: 1rem;
+    }
+    .allocation-segment {
+      height: 100%;
+      transition: width 0.6s cubic-bezier(0.25, 0.1, 0.25, 1);
+    }
+    .allocation-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.5rem;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+    .legend-dot {
+      width: 8px; height: 8px;
+      border-radius: 2px;
+    }
+
+    /* Table */
+    .table-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      margin-bottom: 2rem;
+    }
+    .table-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--border-default);
+    }
+    .table-header h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .table-header .count {
+      font-size: 0.75rem;
+      color: var(--text-tertiary);
+      background: var(--bg-secondary);
+      padding: 0.25rem 0.625rem;
+      border-radius: 9999px;
+    }
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .positions-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    .positions-table thead th {
+      text-align: left;
+      padding: 0.875rem 1rem;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-tertiary);
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-default);
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+    .positions-table thead th.sortable {
+      cursor: pointer;
+      user-select: none;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+    .positions-table thead th.sortable:hover {
+      color: var(--accent);
+      background: var(--surface-hover);
+    }
+    .positions-table thead th .sort-indicator {
+      display: inline-block;
+      margin-left: 0.375rem;
+      width: 0.75rem;
+      text-align: center;
+      color: var(--text-tertiary);
+      opacity: 0.35;
+      font-size: 0.75rem;
+      transition: opacity 0.15s ease, color 0.15s ease;
+    }
+    .positions-table thead th.sortable:hover .sort-indicator {
+      opacity: 0.7;
+    }
+    .positions-table thead th.sort-active {
+      color: var(--accent);
+    }
+    .positions-table thead th.sort-active .sort-indicator {
+      opacity: 1;
+      color: var(--accent);
+    }
+    .positions-table tbody tr {
+      border-bottom: 1px solid var(--border-default);
+      transition: background 0.15s ease;
+    }
+    .positions-table tbody tr:hover {
+      background: var(--surface-hover);
+    }
+    .positions-table tbody td {
+      padding: 0.5rem 1rem;
+      color: var(--text-primary);
+      vertical-align: middle;
+      line-height: 1.3;
+    }
+    .positions-table tbody tr {
+      height: 40px;
+    }
+    .positions-table thead th {
+      padding: 0.5rem 1rem;
+      line-height: 1.3;
+    }
+
+    /* Pagination */
+    .pagination {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.75rem 1.5rem;
+      border-top: 1px solid var(--border-default);
+      background: var(--bg-secondary);
+    }
+    .page-btn {
+      padding: 0.375rem 0.875rem;
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .page-btn:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
+    }
+    .page-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .page-info {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+    /* Right-align numeric columns on desktop */
+    .positions-table th.col-num,
+    .positions-table td.col-num {
+      text-align: right;
+    }
+    .positions-table .symbol-cell {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .symbol-icon {
+      width: 36px; height: 36px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.6875rem;
+      font-weight: 700;
+      color: var(--text-inverse);
+      flex-shrink: 0;
+    }
+    .symbol-info .name {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .symbol-info .meta {
+      font-size: 0.75rem;
+      color: var(--text-tertiary);
+      margin-top: 0.125rem;
+    }
+    .positions-table .number {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .positions-table .pct-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .pct-bar-track {
+      width: 60px;
+      height: 4px;
+      background: var(--border-default);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .pct-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.6s ease;
+    }
+    .positions-table .pl-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.25rem 0.5rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.75rem;
+      font-weight: 500;
+      font-family: var(--font-mono);
+    }
+    .pl-badge.positive {
+      background: var(--success-light);
+      color: var(--success);
+    }
+    .pl-badge.negative {
+      background: var(--error-light);
+      color: var(--error);
+    }
+    .pl-badge.neutral {
+      background: #F0EEE9;
+      color: var(--text-secondary);
+    }
+
+    /* Class tag */
+    .class-tag {
+      display: inline-flex;
+      padding: 0.125rem 0.5rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.6875rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .tag-fund { background: #E0F2F1; color: #4A7C6F; }
+    .tag-stock { background: #F0E6DD; color: #8D6E4E; }
+    .tag-gold { background: #FFF3E0; color: #C4956A; }
+    .tag-cash { background: #E8E8E5; color: #5E5E55; }
+    .tag-buy { background: #E8F5E9; color: #2D5A4A; }
+    .tag-sell { background: #FFEBEE; color: #B85C5C; }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding: 2rem 0;
+      color: var(--text-tertiary);
+      font-size: 0.75rem;
+    }
+
+    /* Mobile card list (hidden by default; shown only on small screens) */
+    .mobile-cards {
+      display: none;
+      padding: 0.5rem;
+    }
+    .mobile-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      margin-bottom: 0.75rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .mobile-card-head {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+    .mobile-card-head .name {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .mobile-card-head .meta {
+      font-size: 0.75rem;
+      color: var(--text-tertiary);
+      margin-top: 0.125rem;
+    }
+    .mobile-card-rows {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.625rem 1rem;
+    }
+    .mobile-card-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.125rem;
+    }
+    .mobile-card-row .k {
+      font-size: 0.6875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-tertiary);
+    }
+    .mobile-card-row .v {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .mobile-card-row .v.right {
+      text-align: right;
+    }
+    .mobile-card-row.full { grid-column: 1 / -1; }
+    .mobile-card-row .v .pl-badge { margin-top: 0.125rem; }
+
+    /* Responsive */
+    /* Tablet (≤1024px) */
+    @media (max-width: 1024px) {
+      .summary-grid { grid-template-columns: repeat(2, 1fr); }
+      .charts-row { grid-template-columns: 1fr; }
+      .container { padding: 1.5rem 1.25rem; }
+    }
+    /* Small tablet / large phone (≤768px) */
+    @media (max-width: 768px) {
+      .container { padding: 1.25rem 1rem; }
+      .header-left h1 { font-size: 1.5rem; }
+      .summary-card { padding: 1.25rem; }
+      .summary-card .value { font-size: 1.25rem; }
+      .chart-container { height: 220px; }
+    }
+    /* Mobile (≤640px): switch table → cards */
+    @media (max-width: 640px) {
+      .summary-grid { grid-template-columns: 1fr; }
+      .header { flex-direction: column; align-items: flex-start; gap: 1rem; }
+      .header-right { text-align: left; }
+      .positions-table { display: none; }
+      .table-scroll { display: none; }
+      .mobile-cards { display: block; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-left">
+        <h1>{{ portfolio_name }}</h1>
+        <div class="subtitle">Personal Investment Dashboard</div>
+      </div>
+      <div class="header-right">
+        <div class="timestamp">Updated: {{ timestamp }}</div>
+        <div class="badge">
+          <span class="badge-dot"></span>
+          <span>{{ market_status }}</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Summary Cards -->
+    <div class="summary-grid">
+      <div class="summary-card accent">
+        <div class="label">Total Value</div>
+        <div class="value">{{ total_value_thb | fmt_thb }}</div>
+        <div class="change {{ 'positive' if combined_pl_pct >= 0 else 'negative' }}">
+          <span>{{ '▲' if combined_pl_pct >= 0 else '▼' }}</span><span>{{ combined_pl_pct | fmt_pct }}</span>
+        </div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Cash</div>
+        <div class="value">{{ cash_value_thb | fmt_thb }}</div>
+        <div class="change neutral">
+          <span>{{ (cash_value_thb / total_value_thb * 100) | fmt_num(1) }}% of portfolio</span>
+        </div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Unrealized P&L</div>
+        <div class="value">{{ unrealized_pl_thb | fmt_thb }}</div>
+        <div class="change {{ 'positive' if unrealized_pl_thb >= 0 else 'negative' }}">
+          <span>{{ '▲' if unrealized_pl_thb >= 0 else '▼' }}</span><span>{{ unrealized_pl_pct | fmt_pct }}</span>
+        </div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Realized P&L</div>
+        <div class="value">{{ realized_pl_thb | fmt_thb }}</div>
+        <div class="change {{ 'positive' if realized_pl_thb >= 0 else 'negative' }}">
+          <span>{{ '▲' if realized_pl_thb >= 0 else '▼' }}</span><span>{{ realized_pl_pct | fmt_pct }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Positions Table -->
+    <div class="table-card">
+      <div class="table-header">
+        <h2>Holdings</h2>
+        <span class="count">{{ holdings_count }} positions</span>
+      </div>
+      <div class="table-scroll">
+        <table class="positions-table" id="holdingsTable">
+          <thead>
+            <tr>
+              <th class="sortable" data-key="symbol" data-type="text"><span>Symbol</span><span class="sort-indicator">↕</span></th>
+              <th><span>Class</span></th>
+              <th class="col-num"><span>Qty</span></th>
+              <th class="col-num"><span>Avg Cost</span></th>
+              <th class="col-num"><span>Price</span></th>
+              <th class="col-num"><span>Market Value</span></th>
+              <th class="sortable col-num" data-key="unrealizedplthb" data-type="num"><span>Unrealized P&L</span><span class="sort-indicator">↕</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in positions %}
+            <tr data-symbol="{{ p.symbol }}"
+                data-class="{{ p.class }}"
+                data-totalquantity="{{ p.totalQuantity }}"
+                data-avgcost="{{ p.avgCost }}"
+                data-currentprice="{{ p.currentPrice }}"
+                data-marketvaluethb="{{ p.marketValueTHB }}"
+                data-unrealizedplthb="{{ p.unrealizedPLTHB }}"
+                data-unrealizedplpct="{{ p.unrealizedPLPct }}">
+              <td>
+                <div class="symbol-cell">
+                  <div class="symbol-icon" style="background: {{ icon_colors[loop.index0 % icon_colors | length] }}">{{ p.symbol[:2] }}</div>
+                  <div class="symbol-info">
+                    <div class="name">{{ p.symbol }}</div>
+                    <div class="meta">{{ p.broker }} · {{ p.currency }}</div>
+                  </div>
+                </div>
+              </td>
+              <td><span class="class-tag tag-{{ p.class | lower }}">{{ p.class }}</span></td>
+              <td class="number col-num">{{ p.totalQuantity | fmt_num(4 if p.totalQuantity < 10 else 2) }}</td>
+              <td class="number col-num">{{ p.avgCost | fmt_num(4) }}</td>
+              <td class="number col-num">{{ p.currentPrice | fmt_num(4) }}</td>
+              <td class="number col-num">{{ p.marketValueTHB | fmt_thb }}</td>
+              <td class="number col-num">
+                <span class="pl-badge {{ 'positive' if p.unrealizedPLTHB > 0 else 'negative' if p.unrealizedPLTHB < 0 else 'neutral' }}">
+                  {{ '▲' if p.unrealizedPLTHB > 0 else '▼' if p.unrealizedPLTHB < 0 else '—' }} {{ p.unrealizedPLTHB | abs | fmt_thb }} ({{ p.unrealizedPLPct | fmt_pct }})
+                </span>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Mobile card list (mirrors table; shares sort state via JS) -->
+      <div class="mobile-cards" id="holdingsCards">
+        {% for p in positions %}
+        <div class="mobile-card"
+             data-symbol="{{ p.symbol }}"
+             data-class="{{ p.class }}"
+             data-totalquantity="{{ p.totalQuantity }}"
+             data-avgcost="{{ p.avgCost }}"
+             data-currentprice="{{ p.currentPrice }}"
+             data-marketvaluethb="{{ p.marketValueTHB }}"
+             data-unrealizedplthb="{{ p.unrealizedPLTHB }}"
+             data-unrealizedplpct="{{ p.unrealizedPLPct }}">
+          <div class="mobile-card-head">
+            <div class="symbol-icon" style="background: {{ icon_colors[loop.index0 % icon_colors | length] }}">{{ p.symbol[:2] }}</div>
+            <div>
+              <div class="name">{{ p.symbol }}</div>
+              <div class="meta">{{ p.broker }} · {{ p.currency }} · <span class="class-tag tag-{{ p.class | lower }}">{{ p.class }}</span></div>
+            </div>
+          </div>
+          <div class="mobile-card-rows">
+            <div class="mobile-card-row">
+              <span class="k">Qty</span>
+              <span class="v">{{ p.totalQuantity | fmt_num(4 if p.totalQuantity < 10 else 2) }}</span>
+            </div>
+            <div class="mobile-card-row">
+              <span class="k">Avg Cost</span>
+              <span class="v">{{ p.avgCost | fmt_num(4) }}</span>
+            </div>
+            <div class="mobile-card-row">
+              <span class="k">Price</span>
+              <span class="v">{{ p.currentPrice | fmt_num(4) }}</span>
+            </div>
+            <div class="mobile-card-row">
+              <span class="k">Market Value</span>
+              <span class="v">{{ p.marketValueTHB | fmt_thb }}</span>
+            </div>
+            <div class="mobile-card-row full">
+              <span class="k">Unrealized P&L</span>
+              <span class="v">
+                <span class="pl-badge {{ 'positive' if p.unrealizedPLTHB > 0 else 'negative' if p.unrealizedPLTHB < 0 else 'neutral' }}">
+                  {{ '▲' if p.unrealizedPLTHB > 0 else '▼' if p.unrealizedPLTHB < 0 else '—' }} {{ p.unrealizedPLTHB | abs | fmt_thb }} ({{ p.unrealizedPLPct | fmt_pct }})
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <p>Data sourced from Kasikorn Asset, UOBAM, Gold Traders Association, and Yahoo Finance</p>
+      <p style="margin-top:0.25rem;">This dashboard is for informational purposes only and does not constitute investment advice.</p>
+    </footer>
+  </div>
+
+  <script>
+    // P&L Chart
+    const plCtx = document.getElementById('plChart').getContext('2d');
+    new Chart(plCtx, {
+      type: 'bar',
+      data: {
+        labels: {{ pl_chart_labels | tojson }},
+        datasets: [{
+          label: 'Unrealized P&L (THB)',
+          data: {{ pl_chart_data | tojson }},
+          backgroundColor: {{ pl_chart_colors | tojson }},
+          borderRadius: 6,
+          borderSkipped: false,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#30302A',
+            titleColor: '#F0EEE9',
+            bodyColor: '#F0EEE9',
+            padding: 10,
+            cornerRadius: 8,
+            callbacks: {
+              label: (ctx) => '฿' + ctx.raw.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { color: '#7A7A7A', font: { size: 11 } }
+          },
+          y: {
+            grid: { color: '#E8E6E1', drawBorder: false },
+            ticks: {
+              color: '#7A7A7A',
+              font: { size: 11 },
+              callback: (v) => '฿' + (v/1000).toFixed(0) + 'k'
+            }
+          }
+        }
+      }
+    });
+
+    // --- Sortable Holdings Table ---
+    // Only holdings table is sortable.
+    function makeSortable(table, cardsContainer, defaultKey) {
+      if (!table || !cardsContainer) return;
+      const tbody = table.tBodies[0];
+      const headers = table.querySelectorAll('th.sortable');
+      let currentSort = { key: defaultKey, dir: 'desc' };
+
+      // Read raw numeric/string value from a node's data-* attr (set by the template).
+      // This avoids parsing the human-readable display text (which mixes ฿, ▲/▼, %, etc.).
+      function rawValue(node, key, type) {
+        const v = node.dataset[key];
+        if (v === undefined || v === '') return type === 'num' ? NaN : '';
+        if (type === 'num') {
+          const n = parseFloat(v);
+          return Number.isNaN(n) ? NaN : n;
+        }
+        return String(v).toLowerCase();
+      }
+
+      function sortBy(key, type) {
+        if (currentSort.key === key) {
+          currentSort.dir = currentSort.dir === 'asc' ? 'desc' : 'asc';
+        } else {
+          currentSort = { key, dir: type === 'num' ? 'desc' : 'asc' };
+        }
+
+        // Re-query rows/cards from the current DOM order every time we sort.
+        // This ensures the pairs stay in sync after previous sorts have reordered
+        // the DOM.
+        const currentRows = Array.from(tbody.querySelectorAll('tr'));
+        const currentCards = Array.from(cardsContainer.querySelectorAll('.mobile-card'));
+        const pairs = currentRows.map((tr, i) => ({ tr, card: currentCards[i] }));
+
+        pairs.sort((a, b) => {
+          const av = rawValue(a.tr, key, type);
+          const bv = rawValue(b.tr, key, type);
+          let cmp;
+          if (typeof av === 'number' && typeof bv === 'number') {
+            // NaN always sorts last
+            const aNan = Number.isNaN(av);
+            const bNan = Number.isNaN(bv);
+            if (aNan && bNan) cmp = 0;
+            else if (aNan) cmp = 1;
+            else if (bNan) cmp = -1;
+            else cmp = av - bv;
+          } else {
+            cmp = av < bv ? -1 : av > bv ? 1 : 0;
+          }
+          return currentSort.dir === 'asc' ? cmp : -cmp;
+        });
+
+        const fragTbody = document.createDocumentFragment();
+        const fragCards = document.createDocumentFragment();
+        pairs.forEach(p => {
+          fragTbody.appendChild(p.tr);
+          fragCards.appendChild(p.card);
+        });
+        tbody.appendChild(fragTbody);
+        cardsContainer.appendChild(fragCards);
+
+        // Update sort indicators
+        headers.forEach(th => {
+          const ind = th.querySelector('.sort-indicator');
+          if (th.dataset.key === currentSort.key) {
+            th.classList.add('sort-active');
+            if (ind) ind.textContent = currentSort.dir === 'asc' ? '▲' : '▼';
+          } else {
+            th.classList.remove('sort-active');
+            if (ind) ind.textContent = '↕';
+          }
+        });
+      }
+
+      headers.forEach(th => {
+        th.setAttribute('role', 'button');
+        th.setAttribute('tabindex', '0');
+        th.addEventListener('click', () => sortBy(th.dataset.key, th.dataset.type));
+        th.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            sortBy(th.dataset.key, th.dataset.type);
+          }
+        });
+      });
+
+      // Apply default sort on load
+      sortBy(currentSort.key, 'num');
+    }
+
+    // Initialise sort for holdings table only (cash is displayed as a card).
+    makeSortable(
+      document.getElementById('holdingsTable'),
+      document.getElementById('holdingsCards'),
+      'unrealizedplthb'
+    );
+  </script>
+</body>
+</html>
