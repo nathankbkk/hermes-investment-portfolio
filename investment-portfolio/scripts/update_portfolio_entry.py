@@ -162,6 +162,52 @@ def main():
     print(json.dumps({"status": "prices_fetched", "count": len(price_data), "errors": errors}, default=str), flush=True)
 
     # -------------------------------------------------------------------------
+    # Step 1.5: Price History Snapshot — capture today's prices as daily records
+    # -------------------------------------------------------------------------
+    try:
+        import price_history_store as phs
+        pstore_path = PORTFOLIO_ROOT / portfolio / "price_history.json"
+        pstore = phs.load(pstore_path)
+        # Reload positions to get current prices for snapshot
+        pos_data = json.loads(pos_file.read_text())
+        positions_for_snapshot = pos_data if isinstance(pos_data, list) else pos_data.get("positions", [])
+        snap_results = phs.snapshot_from_positions(pstore, positions_for_snapshot, usd_thb_rate=usd_thb_rate)
+        added = sum(1 for v in snap_results.values() if v == "added")
+        dups = sum(1 for v in snap_results.values() if v == "duplicate")
+        phs.save(pstore_path, pstore)
+        print(json.dumps({"status": "price_history_snapshot", "added": added, "duplicates": dups}, default=str), flush=True)
+    except Exception as e:
+        print(json.dumps({"status": "price_history_skipped", "error": str(e)}, default=str), flush=True)
+
+    # -------------------------------------------------------------------------
+    # Step 1.6: Price History Aggregation — roll up completed weeks/months
+    # -------------------------------------------------------------------------
+    try:
+        import price_history_store as phs
+        pstore_path2 = PORTFOLIO_ROOT / portfolio / "price_history.json"
+        pstore2 = phs.load(pstore_path2)
+
+        agg_results = {}
+        for level in ("weekly", "monthly", "yearly"):
+            fn = {
+                "weekly": phs.aggregate_weekly,
+                "monthly": phs.aggregate_monthly,
+                "yearly": phs.aggregate_yearly,
+            }[level]
+            result = fn(pstore2)
+            if result:
+                agg_results[level] = result
+
+        today_str = phs.today_str()
+        for lvl in agg_results:
+            pstore2.setdefault("metadata", {}).setdefault("lastAggregate", {})[lvl] = today_str
+
+        phs.save(pstore_path2, pstore2)
+        print(json.dumps({"status": "price_history_aggregated", "levels": list(agg_results.keys())}, default=str), flush=True)
+    except Exception as e:
+        print(json.dumps({"status": "price_history_aggregation_skipped", "error": str(e)}, default=str), flush=True)
+
+    # -------------------------------------------------------------------------
     # Step 2: Portfolio Manager
     # -------------------------------------------------------------------------
     print(json.dumps({"status": "starting", "step": 2, "portfolio": portfolio}), flush=True)
