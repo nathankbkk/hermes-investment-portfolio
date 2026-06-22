@@ -9,7 +9,7 @@ description: >
   transaction recording, and watchlists.
 category: finance
 tags: [nav, portfolio, thailand, mutual-funds, scraper, scraper-manager, thai-investment]
-version: 1.2.1
+version: 1.2.2
 output_language: thai
 dependencies:
   python_packages: [jinja2, pytz]
@@ -59,17 +59,23 @@ Workspace root ถูก resolve อัตโนมัติโดย `_workspac
 
 **ห้าม copy scripts ไปใน workspace** — scripts อยู่ใน skill directory
 
-> ⚠️ **PITFALL — Workspace ต้องมี `.active_portfolio` ก่อน auto-discovery ถึงจะมองเห็น**
+> ⚠️ **PITFALL — `.active_portfolio` ไม่จำเป็นต้องมีก่อน auto-discovery ถึงจะมองเห็น**
 > 
-> ถ้าสร้าง directory เปล่าแล้วรัน `create_portfolio_entry.py` โดยไม่มี `.active_portfolio` ระบบจะมองว่างเปล่า → fallback ไปสร้างที่ `~/investment-portfolio/` แทน workspace ที่ตั้งใจ
+> ระบบ auto-discovery มองเห็น workspace ได้จาก **3 signals ใดก็ได้**: `.active_portfolio`, `.project.md`, หรือ `portfolio/<name>/` ที่มี valid sub-files (positions.json ฯลฯ) ถ้ามี `portfolio/` subdirectory กับข้อมูลพอร์ตอยู่ข้างใน → workspace ถูก discover ได้ทันที **โดยไม่ต้องมี `.active_portfolio`**
 > 
-> **วิธีที่ถูกต้อง — สร้างเองใน workspace ที่ต้องการ:**
+> กรณีมีหลาย portfolios ใน workspace เดียว (เช่น `portfolio/chirar-portfolio/` และ `portfolio/example/`) และไม่มี `.active_portfolio` → scripts จะใช้ portfolio แรกที่เจอ (ลำดับ depends on filesystem)
+> 
+> **วิธีที่ถูกต้อง — สร้าง portfolio ใหม่ใน workspace ที่ต้องการ:**
 > ```bash
 mkdir -p /workspace/investment/portfolio/example
+# ไม่จำเป็นต้องสร้าง .active_portfolio ก่อน — มี portfolio/ subdir ก็พอ
+# แต่ถ้ามีหลาย portfolio ให้ระบุ explicitly:
 echo "example" > /workspace/investment/.active_portfolio
 touch /workspace/investment/portfolio/example/{positions.json,transactions.jsonl,config.json,watchlist.json}
 > ```
-> หรือใช้ `--active` flag ซึ่งจะสร้าง `.active_portfolio` ให้อัตโนมัติ แต่ **เฉพาะเมื่อ auto-discovery มองเห็น workspace ก่อนแล้ว** (มี `.active_portfolio`, `.project.md`, หรือ `portfolio/` ที่มี subdirs)
+> ใช้ `--active` flag กับ `create_portfolio_entry.py` เพื่อสร้าง `.active_portfolio` ให้อัตโนมัติ
+> 
+> ⚠️ **PITFALL — ถ้าสร้าง directory เปล่าขึ้นมาเอง (ไม่มี `portfolio/` subdir) แล้วรัน script โดยไม่มี `.active_portfolio` ระบบจะ fallback ไปสร้างที่ `~/investment-portfolio/`**
 
 ```bash
 cd <workspace_root>
@@ -101,7 +107,11 @@ SCRIPTS_DIR = get_scripts_dir()
 
 > ดูรายละเอียด pattern นี้ใน `references/portable-workspace-pattern.md`
 > ดูบันทึกการทดสอบ และ bugs ที่พบใน `references/testing-notes.md`
-> ดูวิธีการแพคเก็บ/แจกจ่าย skill ใน `references/distribution.md`
+> ดูข้อจำกัด Thai fund NAV scraper + test date anti-pattern ใน `references/thai-fund-nav-limitations.md`
+> ดูวิธีการแพคเก็ต/แจกจ่าย skill ใน `references/distribution.md`
+> ดูวิธีติดตั้ง skill กรณี GitHub rate limit ใน `references/installation-workaround.md`
+> ดูการวิเคราะห์ K-CHINA-A(D) + ตลาดจีนใน `references/k-china-analysis.md`
+> ดูการวิเคราะห์กลุ่ม WP Funds ใน `references/wp-fund-analysis.md`
 
 ## Capabilities
 
@@ -116,33 +126,106 @@ python3 <scripts_dir>/update_portfolio_entry.py [portfolio]
 ```
 Steps:
 1. `parallel_price_fetch`
+1.5. `price_history_store` — snapshot current prices as daily records into `price_history.json`
 2. `portfolio_manager_entry.py update`
 3. `enrichment_entry.py`
 4. `render_dashboard_entry.py`
 5. `update_project_md_entry.py`
 
-### 3. Show cached portfolio summary
+### 3. Price history — snapshot, show, aggregate
+```bash
+# Capture today's prices as a daily record (auto-run in pipeline, can also run manually)
+python3 <scripts_dir>/price_history_entry.py snapshot [portfolio]
+
+# Show summary or per-symbol history
+python3 <scripts_dir>/price_history_entry.py show [portfolio] [symbol] --period daily --limit 30
+python3 <scripts_dir>/price_history_entry.py show [portfolio] K-ATECH --period monthly --limit 12
+
+# Run weekly/monthly/yearly aggregation
+python3 <scripts_dir>/price_history_entry.py aggregate [portfolio] --levels all
+
+# Detect gaps in daily data (stale data alerts)
+python3 <scripts_dir>/price_history_entry.py gaps [portfolio] SCHD --max-gap 5
+```
+
+Schema: `portfolio/<name>/price_history.json`
+```json
+{
+  "symbols": {
+    "K-ATECH": {
+      "daily": [{"date": "2026-06-10", "price": 11.2086, "priceTHB": 11.2086, "usdThbRate": 32.83, "source": "kasikorn_scraper.scraper", ...}],
+      "weekly": [{"weekEnding": "2026-06-13", "open": 11.20, "high": 11.56, "low": 11.20, "close": 11.56, "closeTHB": 11.56, "volume": 5, ...}],
+      "monthly": [...],
+      "yearly": [...]
+    }
+  },
+  "metadata": {"version": "1.0", "lastUpdated": "...", "lastAggregate": {"daily": null, "weekly": "2026-06-15", "monthly": "2026-06-15", "yearly": "2026-06-15"}}
+}
+```
+
+> ⚠️ **PITFALL — `price_history_entry.py show` ส่งคืนแค่ metadata summary ไม่ใช่ records จริง** — มันแสดงจำนวน records, symbols list, และ last aggregate date แต่ **ไม่แสดงราคาจริง** ถ้าต้องการดู weekly/daily price changes ต้อง parse `price_history.json` โดยตรง วิธีใช้งานผ่าน `execute_code`:
+> ```python
+> import json, datetime
+> from pathlib import Path
+> from collections import defaultdict
+>
+> ph = json.loads(Path("portfolio/chirar-portfolio/price_history.json").read_text())
+> today = datetime.date(2026, 6, 17)
+> week_start = (today - datetime.timedelta(days=7)).isoformat()
+>
+> results = []
+> for sym, sym_data in ph["symbols"].items():
+>     daily = [r for r in sym_data.get("daily", []) if r.get("date", "") >= week_start]
+>     if len(daily) < 2:
+>         continue
+>     daily.sort(key=lambda x: x["date"])
+>     first, last = daily[0], daily[-1]
+>     chg_pct = (last["price"] - first["price"]) / first["price"] * 100
+>     results.append({"symbol": sym, "first_date": first["date"], "first_price": first["price"],
+>                     "last_date": last["date"], "last_price": last["price"], "change_pct": round(chg_pct, 2)})
+> results.sort(key=lambda x: x["change_pct"], reverse=True)
+> for r in results:
+>     print(f"{r['symbol']:<20} {r['first_date']} → {r['last_date']}  {r['change_pct']:>+8.2f}%")
+> ```
+
+**Phase 2 — Historical OHLC backfill (manual):**
+```bash
+# Backfill 3mo of US stock history from Yahoo Finance
+python3 <scripts_dir>/historical_fetcher_entry.py [portfolio] --range 3mo
+
+# Include USDTHB historical rates
+python3 <scripts_dir>/historical_fetcher_entry.py [portfolio] --range 1y --include-usdthb
+
+# Dry run
+python3 <scripts_dir>/historical_fetcher_entry.py [portfolio] --dry-run
+```
+After backfill, run aggregation:
+```bash
+python3 <scripts_dir>/price_history_entry.py aggregate [portfolio] --levels all
+```
+
+### 4. Show cached portfolio summary
 ```bash
 python3 <scripts_dir>/show_portfolio_entry.py [portfolio]
 ```
 
-### 4. Deep portfolio analysis
+### 5. Deep portfolio analysis
 ```bash
 python3 <scripts_dir>/analyze_portfolio_entry.py [portfolio]
 ```
 
-### 5. Generate alerts
+### 6. Generate alerts
 ```bash
 python3 <scripts_dir>/enrichment_entry.py <portfolio> <trigger>
 # trigger = price_update | manual
 ```
 
-### 6. Render HTML dashboard
+### 7. Render HTML dashboard
 ```bash
 python3 <scripts_dir>/render_dashboard_entry.py <portfolio>
 ```
 
-### 7. Buy / Sell
+### 8. Buy / Sell
 
 **BUY — Auto NAV Fetch (v1.2+)**
 
@@ -193,26 +276,45 @@ Sell order (ทุก field ต้องระบุ):
 }
 ```
 
-### 8. Watchlist management
+### 9. Watchlist management
 ```bash
 python3 <scripts_dir>/watchlist_entry.py <portfolio> show
 python3 <scripts_dir>/watchlist_entry.py <portfolio> update
 python3 <scripts_dir>/watchlist_entry.py <portfolio> alerts
 ```
 
-### 9. Create new portfolio
+### 10. Create new portfolio
 ```bash
 python3 <scripts_dir>/create_portfolio_entry.py <name> [--active]
 ```
 
-### 10. Register / inspect scrapers
+### 11. Register / inspect scrapers
 ```bash
 python3 <scripts_dir>/scraper_manager/scraper_manager.py list
 python3 <scripts_dir>/scraper_manager/scraper_manager.py fetch K-ATECH
 ```
 
-### 11. Single-symbol ad-hoc fetch
+### 13. Analytics — performance metrics, MA, Bollinger Bands
 ```bash
+# Full analytics report for portfolio
+python3 <scripts_dir>/analytics_entry.py full [portfolio] --period 3mo
+
+# Moving averages + BB for a symbol
+python3 <scripts_dir>/analytics_entry.py ma [portfolio] SCHD --periods 7,20,30
+
+# Per-symbol performance metrics
+python3 <scripts_dir>/analytics_entry.py perf [portfolio] SCHD --period 3mo --thb
+
+# Portfolio-level weighted performance
+python3 <scripts_dir>/analytics_entry.py port-perf [portfolio] --period 1mo
+
+# Stale data gap detection
+python3 <scripts_dir>/analytics_entry.py stale [portfolio] --max-gap 5
+```
+
+**Metrics computed:** Total return, annualized return, volatility (annualized), max drawdown, win rate, Sharpe ratio (approx), MACD, Bollinger Bands, SMA/EMA (7/12/20/26/30-day)
+
+### 14. Single-symbol ad-hoc fetch
 python3 <scripts_dir>/kasikorn_entry.py [symbol]
 python3 <scripts_dir>/uobam_entry.py [fund_path symbol ...]
 python3 <scripts_dir>/scbam_entry.py [fund_code]
@@ -262,6 +364,12 @@ Routing priority:
 | `HOME` ชี้ไม่ใช่ home dir จริง | `_workspace.py` ใช้ `pwd.getpwuid()` หา home จริง |
 | `config.json` ว่างเปล่า `{}` | enrichment / analyze ต้องการ `alert_preferences` — ถ้าขาดจะใช้ค่า hardcoded default แต่บาง flow อาจ silent fail |
 | CASH สกุลต่างชาติ (เช่น `CASH_USD`) | **update pipeline ไม่แปลงเป็น THB** — `marketValueTHB` ยังคงเป็นค่า USD ทำให้ `total_value_thb` และ `weight` ผิดเพี้ยน |
+| jinja2/pytz not installed | `render_dashboard_entry.py` fails with `ModuleNotFoundError: No module named 'jinja2'`. Run `pip install jinja2 pytz` and retry. |
+| Thai Fund NAV Limitation | Kasikorn/UOBAM/SCBAM scrapers **ดึงได้แค่ NAV ปัจจุบัน** — ไม่มี historical endpoint. `snapshot` จะได้ค่าเดิมซ้ำ → ระบบ deduplicate อัตโนมัติ. เหมาะกับ monthly snapshot แทน daily. ดู Phase 2 สำหรับ US stocks ที่มี historical OHLC จริง |
+| Cross-Profile Write Guard | Skill อยู่ profile `investment` แต่ session อาจรัน profile อื่น — ทุก `write_file`/`patch` ต้องใส่ `cross_profile=True` มิฉะนั้นถูก soft-guard บล็อกเงียบ |
+| unittest Test Classes | ทุก test class ต้อง `inherit จาก unittest.TestCase` — ถ้าไม่มี base class นี้ `unittest.TestLoader` จะ skip โดยไม่บอก error ทำให้ `Ran 0 tests` |
+| Dashboard P&L % wrong (`+144%`) | `compute_summary()` คูณ `* 100` แต่ `fmt_pct` filter ก็คูณ `* 100` ซ้ำ → ค่าผิด 10,000 เท่า ดู Bug #1 ใน `references/testing-notes.md` |
+| Dashboard shows stale/wrong values after code fix | Dashboard HTML ถูก render ไว้ก่อนที่ code fix จะถูก apply → ค่าที่แสดงยังเป็นของเก่า **แม้ script code จะถูกต้องแล้ว** → วิธีแก้: re-run `render_dashboard_entry.py` เสมอเมื่อ diagnose dashboard bug |
 | Weight drift ผิด | เกิดจาก CASH_FX ไม่ถูก convert — ทำให้ GOLD หรือ position อื่น ๆ ดูเกินจริง |
 
 ## Agent Helper: Run Entry Script
