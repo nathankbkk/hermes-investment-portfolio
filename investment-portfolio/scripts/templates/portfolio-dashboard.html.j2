@@ -6,7 +6,6 @@
   <title>{{ portfolio_name }} — Investment Dashboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     :root {
       --bg-primary: #F0EEE9;
@@ -265,6 +264,92 @@
       padding: 0.25rem 0.625rem;
       border-radius: 9999px;
     }
+    /* Price History Chart */
+    .chart-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .chart-title-area h2 { font-size: 1.25rem; font-weight: 600; }
+    .chart-meta { font-size: 0.8rem; color: var(--text-tertiary); margin-top: 0.1rem; }
+    .ds-meta { font-size: 0.8rem; color: var(--text-tertiary); margin-top: 0.1rem; }
+    .chart-controls { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+
+    /* === Inline chart controls (CSS-only switcher) === */
+    /* Hide the radio + checkbox inputs — labels do the visible work */
+    .ds-sym, .ds-tf, .ds-ma { position: absolute; opacity: 0; pointer-events: none; width: 0; height: 0; }
+
+    .symbol-tabs { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+    .sym-tab {
+      display: inline-flex; flex-direction: column; align-items: flex-start;
+      padding: 0.3rem 0.6rem;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      cursor: pointer; user-select: none;
+      transition: all 0.12s;
+    }
+    .sym-tab:hover { border-color: var(--accent); color: var(--accent); }
+    .sym-tab .sym-name { font-weight: 600; font-family: var(--font-mono); font-size: 0.82rem; }
+    .sym-tab .sym-meta { font-size: 0.62rem; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.04em; margin-top: 1px; }
+
+    .tf-tabs { display: flex; gap: 0.25rem; }
+    .tf-tab {
+      padding: 0.3rem 0.7rem;
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      background: var(--bg-secondary);
+      font-size: 0.8rem;
+      cursor: pointer;
+      color: var(--text-secondary);
+      transition: all 0.12s;
+    }
+    .tf-tab:hover { border-color: var(--accent); color: var(--accent); }
+
+    .ma-toggles { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+    .ma-toggle {
+      font-size: 0.8rem; color: var(--text-secondary);
+      cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;
+      padding: 0.25rem 0.55rem; border-radius: var(--radius-sm);
+      border: 1px solid var(--border-default);
+      transition: all 0.12s;
+    }
+    .ma-toggle:hover { border-color: var(--accent); color: var(--accent); }
+    .ma-toggle .ma-box {
+      display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+      border: 1.5px solid var(--text-tertiary);
+      transition: all 0.12s;
+    }
+    .ma-toggle:has(> input:checked) .ma-box {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .ma-toggle:has(> input:checked) {
+      color: var(--accent); border-color: var(--accent);
+    }
+
+    /* === Chart stack === */
+    .chart-stack { margin-top: 0.5rem; }
+    .perf-stack { display: flex; flex-direction: column; }
+
+    /* Legacy classes no longer used by the inline chart but kept for back-compat */
+    .symbol-select { display: none; }
+    .timeframe-buttons { display: none; }
+    .tf-btn { display: none; }
+    .chart-container { display: none; }
+    .chart-empty { display: none; }
+    .perf-strip { display: none; }
     .table-scroll {
       width: 100%;
       overflow-x: auto;
@@ -555,6 +640,10 @@
       .mobile-cards { display: block; }
     }
   </style>
+  {% if chart_css %}<style>
+    /* === Dynamic chart CSS (CSS-only switcher rules generated per-render) === */
+{{ chart_css | safe }}
+  </style>{% endif %}
 </head>
 <body>
   <div class="container">
@@ -578,8 +667,8 @@
       <div class="summary-card accent">
         <div class="label">Total Value</div>
         <div class="value">{{ total_value_thb | fmt_thb }}</div>
-        <div class="change {{ 'positive' if combined_pl_pct >= 0 else 'negative' }}">
-          <span>{{ '▲' if combined_pl_pct >= 0 else '▼' }}</span><span>{{ combined_pl_pct | fmt_pct }}</span>
+        <div class="change {{ 'positive' if combined_pl_ratio >= 0 else 'negative' }}">
+          <span>{{ '▲' if combined_pl_ratio >= 0 else '▼' }}</span><span>{{ combined_pl_ratio | fmt_pct }}</span>
         </div>
       </div>
       <div class="summary-card">
@@ -592,18 +681,37 @@
       <div class="summary-card">
         <div class="label">Unrealized P&L</div>
         <div class="value">{{ unrealized_pl_thb | fmt_thb }}</div>
-        <div class="change {{ 'positive' if unrealized_pl_thb >= 0 else 'negative' }}">
-          <span>{{ '▲' if unrealized_pl_thb >= 0 else '▼' }}</span><span>{{ unrealized_pl_pct | fmt_pct }}</span>
+        <div class="change {{ 'positive' if unrealized_pl_ratio >= 0 else 'negative' }}">
+          <span>{{ '▲' if unrealized_pl_ratio >= 0 else '▼' }}</span><span>{{ unrealized_pl_ratio | fmt_pct }}</span>
         </div>
       </div>
       <div class="summary-card">
         <div class="label">Realized P&L</div>
         <div class="value">{{ realized_pl_thb | fmt_thb }}</div>
-        <div class="change {{ 'positive' if realized_pl_thb >= 0 else 'negative' }}">
-          <span>{{ '▲' if realized_pl_thb >= 0 else '▼' }}</span><span>{{ realized_pl_pct | fmt_pct }}</span>
+        <div class="change {{ 'positive' if realized_pl_ratio >= 0 else 'negative' }}">
+          <span>{{ '▲' if realized_pl_ratio >= 0 else '▼' }}</span><span>{{ realized_pl_ratio | fmt_pct }}</span>
         </div>
       </div>
     </div>
+
+    {% if chart_html %}
+    {{ chart_html | safe }}
+    {% endif %}
+
+    {% if pl_chart_html %}
+    <!-- P&L Bar Chart (inline SVG, no JS) -->
+    <div class="chart-card" id="plCard">
+      <div class="chart-header">
+        <div class="chart-title-area">
+          <h2>Unrealized P&amp;L by Holding (Top 10)</h2>
+          <div class="ds-meta">Sum of top-10 by absolute P&amp;L (THB)</div>
+        </div>
+      </div>
+      <div class="pl-chart-wrap" style="padding: 0.5rem 0;">
+        {{ pl_chart_html | safe }}
+      </div>
+    </div>
+    {% endif %}
 
     <!-- Positions Table -->
     <div class="table-card">
@@ -717,55 +825,9 @@
   </div>
 
   <script>
-    // P&L Chart
-    const plCtx = document.getElementById('plChart').getContext('2d');
-    new Chart(plCtx, {
-      type: 'bar',
-      data: {
-        labels: {{ pl_chart_labels | tojson }},
-        datasets: [{
-          label: 'Unrealized P&L (THB)',
-          data: {{ pl_chart_data | tojson }},
-          backgroundColor: {{ pl_chart_colors | tojson }},
-          borderRadius: 6,
-          borderSkipped: false,
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            backgroundColor: '#30302A',
-            titleColor: '#F0EEE9',
-            bodyColor: '#F0EEE9',
-            padding: 10,
-            cornerRadius: 8,
-            callbacks: {
-              label: (ctx) => '฿' + ctx.raw.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})
-            }
-          }
-        },
-        scales: {
-          x: {
-            grid: { display: false },
-            ticks: { color: '#7A7A7A', font: { size: 11 } }
-          },
-          y: {
-            grid: { color: '#E8E6E1', drawBorder: false },
-            ticks: {
-              color: '#7A7A7A',
-              font: { size: 11 },
-              callback: (v) => '฿' + (v/1000).toFixed(0) + 'k'
-            }
-          }
-        }
-      }
-    });
-
-    // --- Sortable Holdings Table ---
-    // Only holdings table is sortable.
+    // ============================================================
+    // Sortable Holdings Table (no Chart.js — all charts are inline SVG)
+    // ============================================================
     function makeSortable(table, cardsContainer, defaultKey) {
       if (!table || !cardsContainer) return;
       const tbody = table.tBodies[0];
