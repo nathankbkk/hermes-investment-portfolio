@@ -60,7 +60,10 @@ def fetch_for_portfolio(portfolio: str, sm: ScraperManager) -> tuple[dict, list]
     if not pos_file.exists():
         return {}, [{"error": f"Portfolio not found: {portfolio}"}]
 
-    positions = json.loads(pos_file.read_text())
+    raw = json.loads(pos_file.read_text())
+    positions = raw.get("positions") if isinstance(raw, dict) else raw
+    if not isinstance(positions, list):
+        return {}, [{"error": f"Invalid positions format in {portfolio}"}]
     items = [
         {
             "symbol": p["symbol"],
